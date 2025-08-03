@@ -1,0 +1,7 @@
+{% for task in tasks %}
+    {% include 'tasks/task_item.html' with task=task %}
+{% empty %}
+<div class="alert alert-info">
+    No tasks found.
+</div>
+{% endfor %}

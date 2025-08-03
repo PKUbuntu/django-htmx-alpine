@@ -1,0 +1,34 @@
+<form hx-post="{% if object %}{% url 'tasks:task_update' object.id %}{% else %}{% url 'tasks:task_create' %}{% endif %}" 
+      hx-target="body" 
+      hx-swap="innerHTML" 
+      x-data="{ errors: {} }"
+      x-on:htmx:before-request="errors = {}"
+      x-on:htmx:response-error="if (event.detail.xhr.status === 400) errors = JSON.parse(event.detail.xhr.responseText)">
+    {% csrf_token %}
+    <div class="mb-3">
+        <label for="{{ form.title.id_for_label }}" class="form-label">Title</label>
+        {{ form.title }}
+        <template x-if="errors.title">
+            <div class="text-danger" x-text="errors.title"></div>
+        </template>
+        {% if form.title.errors %}
+            <div class="text-danger">{{ form.title.errors }}</div>
+        {% endif %}
+    </div>
+    
+    <div class="mb-3">
+        <label for="{{ form.description.id_for_label }}" class="form-label">Description</label>
+        {{ form.description }}
+        <template x-if="errors.description">
+            <div class="text-danger" x-text="errors.description"></div>
+        </template>
+        {% if form.description.errors %}
+            <div class="text-danger">{{ form.description.errors }}</div>
+        {% endif %}
+    </div>
+    
+    <div class="d-flex justify-content-end">
+        <button type="button" class="btn btn-secondary me-2" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Task</button>
+    </div>
+</form>

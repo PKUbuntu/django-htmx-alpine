@@ -1,0 +1,192 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div x-data="{ 
+    status: '{{ status }}',
+    search: '{{ search }}',
+    showDeleteModal: false,
+    showCompleteModal: false,
+    taskIdToDelete: null,
+    taskIdToComplete: null,
+    taskToCompleteStatus: false,
+    init() {
+        // Initialize HTMX with Alpine.js
+        document.addEventListener('htmx:afterSwap', () => {
+            // Reinitialize Alpine.js components if needed
+        });
+    },
+    filterTasks(status) {
+        this.status = status;
+        const url = new URL(window.location);
+        if (status === 'all') {
+            url.searchParams.delete('status');
+        } else {
+            url.searchParams.set('status', status);
+        }
+        // 修改target为#task-items-container，避免更新包含标题的区域
+        htmx.ajax('GET', url.toString(), {target: '#task-items-container', swap: 'innerHTML'});
+    },
+    confirmDelete(taskId) {
+        this.showDeleteModal = true;
+        this.taskIdToDelete = taskId;
+    },
+    confirmComplete(taskId, currentStatus) {
+        this.showCompleteModal = true;
+        this.taskIdToComplete = taskId;
+        this.taskToCompleteStatus = currentStatus;
+    },
+    completeTask() {
+        if (this.taskIdToComplete) {
+            const newStatus = !this.taskToCompleteStatus;
+            // Create a form data object
+            const formData = new FormData();
+            formData.append('completed', newStatus);
+            formData.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+            
+            // Send POST request using fetch
+            fetch(`/tasks/${this.taskIdToComplete}/update/`, {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                }
+            })
+            .then(response => {
+                if (response.ok) {
+                    // Reload the task list to reflect the changes
+                    htmx.ajax('GET', '.', {target: '#task-items-container', swap: 'innerHTML'});
+                } else {
+                    console.error('Complete task failed with status:', response.status);
+                }
+            })
+            .catch(error => {
+                console.error('Complete task failed with error:', error);
+            });
+        }
+        this.showCompleteModal = false;
+        this.taskIdToComplete = null;
+        this.taskToCompleteStatus = false;
+    },
+    deleteTask() {
+        if (this.taskIdToDelete) {
+            // Create a form data object
+            const formData = new FormData();
+            formData.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+            
+            // Use the task delete URL with proper reversal
+            const deleteUrl = `/tasks/${this.taskIdToDelete}/delete/`;
+            
+            // Send POST request using fetch
+            fetch(deleteUrl, {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(response => {
+                if (response.ok) {
+                    // Remove the task element from DOM
+                    const taskElement = document.getElementById(`task-${this.taskIdToDelete}`);
+                    if (taskElement) {
+                        taskElement.remove();
+                    }
+                } else {
+                    console.error('Delete failed with status:', response.status);
+                }
+            })
+            .catch(error => {
+                console.error('Delete failed with error:', error);
+            });
+        }
+        this.showDeleteModal = false;
+        this.taskIdToDelete = null;
+    }
+}">
+    <div class="row">
+        <div class="col-md-8">
+            <h1>Task Manager</h1>
+        </div>
+        <div class="col-md-4 text-end">
+            <button class="btn btn-primary" hx-get="{% url 'tasks:task_create' %}" hx-target="#task-modal .modal-body" hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#task-modal">
+                Add Task
+            </button>
+        </div>
+    </div>
+    
+    <div class="row mb-3">
+        <div class="col-md-6">
+            <div class="btn-group" role="group">
+                <button type="button" class="btn" :class="status === 'all' ? 'btn-primary' : 'btn-outline-primary'" @click="filterTasks('all')">All</button>
+                <button type="button" class="btn" :class="status === 'active' ? 'btn-primary' : 'btn-outline-primary'" @click="filterTasks('active')">Active</button>
+                <button type="button" class="btn" :class="status === 'completed' ? 'btn-primary' : 'btn-outline-primary'" @click="filterTasks('completed')">Completed</button>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <input type="text" class="form-control" placeholder="Search tasks..." x-model="search" 
+                   hx-get="." hx-include="[name='search']" hx-target="#task-list" hx-trigger="keyup changed delay:500ms" 
+                   name="search" hx-swap="innerHTML">
+        </div>
+    </div>
+    
+    <div id="task-list">
+        <div id="task-items-container">
+            {% include 'tasks/task_list_partial.html' %}
+        </div>
+    </div>
+    
+    <!-- Task Modal -->
+    <div class="modal fade" id="task-modal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Task</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <!-- Content will be loaded by HTMX -->
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Delete Confirmation Modal -->
+    <div class="modal fade" :class="{ 'show d-block': showDeleteModal }" id="delete-modal" tabindex="-1" x-show="showDeleteModal" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Confirm Deletion</h5>
+                    <button type="button" class="btn-close" @click="showDeleteModal = false"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Are you sure you want to delete this task?</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @click="showDeleteModal = false">Cancel</button>
+                    <button type="button" class="btn btn-danger" @click="deleteTask">Delete</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Complete Task Confirmation Modal -->
+    <div class="modal fade" :class="{ 'show d-block': showCompleteModal }" id="complete-modal" tabindex="-1" x-show="showCompleteModal" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Confirm Status Change</h5>
+                    <button type="button" class="btn-close" @click="showCompleteModal = false"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Are you sure you want to change the status of this task?</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @click="showCompleteModal = false">Cancel</button>
+                    <button type="button" class="btn btn-primary" @click="completeTask">Confirm</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
