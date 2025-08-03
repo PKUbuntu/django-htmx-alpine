@@ -1,15 +1,31 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Confirm Delete</title>
-</head>
-<body>
-    <h1>Confirm Delete</h1>
-    <p>Are you sure you want to delete "{{ object.title }}"?</p>
-    <form method="post">
-        {% csrf_token %}
-        <button type="submit">Confirm</button>
-        <a href="{% url 'tasks:task_list' %}">Cancel</a>
-    </form>
-</body>
-</html>
+<div id="delete-modal" class="modal" tabindex="-1" x-data="{ taskId: null }">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Confirm Delete</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to delete 这个 task?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" 
+                        hx-delete="/tasks/delete/0/" 
+                        hx-target="#task-0" 
+                        hx-swap="outerHTML"
+                        x-on:click="() => {
+                            const url = `/tasks/delete/${taskId}/`;
+                            htmx.ajax('DELETE', url, {
+                                target: `#task-${taskId}`,
+                                swap: 'outerHTML'
+                            }).then(() => {
+                                bootstrap.Modal.getInstance(document.getElementById('delete-modal')).hide();
+                            });
+                        }">
+                    Delete
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
